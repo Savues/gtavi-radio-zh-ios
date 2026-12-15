@@ -573,7 +573,11 @@ final class AppModel: ObservableObject {
                 self.npcCues = list
                 self.npcPos = pos
                 self.npcStamp = ProcessInfo.processInfo.systemUptime
-                self.npcCue = Self.nearestCue(list, pos: pos)
+                let startCue = Self.nearestCue(list, pos: pos)
+                self.npcCue = startCue
+                if let c = startCue {
+                    HistoryLog.shared.append(pack: "npc", track: track, cue: c)
+                }
                 self.speakNpcIfNeeded()
             }
         }
@@ -611,6 +615,7 @@ final class AppModel: ObservableObject {
                               src: cue.src,
                               at: ProcessInfo.processInfo.systemUptime)
         policeLines.insert(line, at: 0)
+        HistoryLog.shared.append(pack: "police", track: track, cue: cue)
 
         // 语音播报（仅警用；麦克风模式需接耳机）
         if settings.policeSpeech {
@@ -709,6 +714,9 @@ final class AppModel: ObservableObject {
                 activeIndex = index
                 prevCue = index > 0 ? cues[index - 1] : nil
                 nextCue = (index + 1 < cues.count) ? cues[index + 1] : nil
+                // 历史记录：电台/音乐每换一句记一条
+                let packID = (currentLib >= 0 && currentLib < packsLoaded.count) ? packsLoaded[currentLib] : "radio"
+                HistoryLog.shared.append(pack: packID, track: currentTrack, cue: cues[index])
             }
             if index >= 0, index < cues.count {
                 let cue = cues[index]
@@ -734,7 +742,10 @@ final class AppModel: ObservableObject {
         if core.mode == .single, npcTrackN > 0, !npcCues.isEmpty {
             let pos = npcPos + (now - npcStamp)
             if let cue = Self.cueAt(npcCues, pos: pos) {
-                if cue != npcCue { npcCue = cue }
+                if cue != npcCue {
+                    npcCue = cue
+                    HistoryLog.shared.append(pack: "npc", track: npcTrackN, cue: cue)
+                }
                 speakNpcIfNeeded()
                 npcGraceUntil = now + 1.0   // 句间给 0.4 秒宽限，避免闪一下
             } else if now > npcGraceUntil, npcCue != nil {
